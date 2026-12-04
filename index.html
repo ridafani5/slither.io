@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Slither Arena - Game Ular Berantai</title>
+    <!-- Tailwind CSS untuk UI yang responsif dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka untuk nuansa game yang ceria dan modern -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0e14;
+            font-family: 'Fredoka', sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Animasi latar belakang grid pada menu */
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+        }
+        /* Efek cahaya neon untuk tombol */
+        .btn-glow {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+            transition: all 0.2s ease;
+        }
+        .btn-glow:hover {
+            box-shadow: 0 0 30px rgba(16, 185, 129, 0.8);
+            transform: translateY(-2px);
+        }
+        .btn-glow:active {
+            transform: translateY(1px);
+        }
+        /* Scrollbar halus untuk daftar skin */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Canvas Utama Game -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Saat Bermain (Skor, Leaderboard, Minimap, Tombol Boost Mobile) -->
+    <div id="gameHUD" class="hidden fixed inset-0 pointer-events-none z-10">
+        <!-- Info Skor & Panjang di Kiri Atas -->
+        <div class="absolute top-4 left-4 bg-slate-900/75 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 shadow-lg">
+            <div class="text-xs sm:text-sm text-slate-400 font-semibold uppercase tracking-wider">Panjang Ular</div>
+            <div id="hudScore" class="text-2xl sm:text-3xl font-bold text-emerald-400">10</div>
+            <div class="text-xs text-slate-400 mt-1">Peringkat: <span id="hudRank" class="text-white font-bold">-</span></div>
+        </div>
+
+        <!-- Papan Peringkat (Leaderboard) di Kanan Atas -->
+        <div class="absolute top-4 right-4 bg-slate-900/75 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 w-44 sm:w-56 shadow-lg">
+            <h3 class="text-xs sm:text-sm font-bold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                Peringkat Teratas
+            </h3>
+            <ul id="leaderboardList" class="space-y-1 text-xs sm:text-sm">
+                <!-- Diisi secara dinamis oleh JS -->
+            </ul>
+        </div>
+
+        <!-- Petunjuk Kontrol di Kiri Bawah -->
+        <div class="hidden sm:block absolute bottom-4 left-4 bg-slate-900/60 backdrop-blur-sm border border-white/10 rounded-xl px-4 py-2 text-xs text-slate-300">
+            🖱️ Gerakkan Mouse untuk berbelok • ⚡ Klik Kiri / Spasi untuk Ngebut (Boost)
+        </div>
+
+        <!-- Tombol Boost Khusus Layar Sentuh / Mobile di Kanan Bawah -->
+        <button id="mobileBoostBtn" class="pointer-events-auto sm:hidden fixed bottom-6 right-6 w-20 h-20 rounded-full bg-amber-500/80 active:bg-amber-400 border-4 border-amber-200/50 shadow-xl flex flex-col items-center justify-center text-slate-900 font-bold">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span class="text-[10px] uppercase">Ngebut</span>
+        </button>
+    </div>
+
+    <!-- HALAMAN DEPAN (Menu Akun & Pemilihan Skin) -->
+    <div id="mainMenu" class="fixed inset-0 bg-slate-950/90 bg-grid backdrop-blur-sm flex items-center justify-center p-4 z-20 overflow-y-auto">
+        <div class="w-full max-w-2xl bg-slate-900/95 border border-white/10 rounded-3xl shadow-2xl p-6 sm:p-8 my-auto">
+            
+            <!-- Judul Game -->
+            <div class="text-center mb-6">
+                <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent drop-shadow-sm">
+                    SLITHER ARENA
+                </h1>
+                <p class="text-slate-400 text-sm sm:text-base mt-1">Atur profil akunmu, pilih skin favorit, dan jadilah ular terbesar!</p>
+            </div>
+
+            <!-- Grid Konten: Kiri (Akun & Preview), Kanan (Pilihan Skin) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                
+                <!-- Kolom Kiri: Profil Akun & Live Preview Ular -->
+                <div class="bg-slate-800/60 border border-white/5 rounded-2xl p-5 flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Profil Pemain</span>
+                        <span class="text-xs bg-amber-500/20 text-amber-300 px-2.5 py-0.5 rounded-full font-semibold">
+                            Rekor: <span id="bestScoreDisplay">10</span>
+                        </span>
+                    </div>
+
+                    <!-- Preview Canvas Mini untuk Skin Ular -->
+                    <div class="w-full h-32 bg-slate-950/80 rounded-xl border border-white/10 mb-4 relative overflow-hidden flex items-center justify-center">
+                        <canvas id="previewCanvas" class="w-full h-full"></canvas>
+                        <div id="previewSkinName" class="absolute bottom-2 right-2.5 text-[11px] font-semibold bg-black/50 px-2 py-0.5 rounded-md text-slate-300">
+                            Neon Hijau
+                        </div>
+                    </div>
+
+                    <!-- Input Nama Akun -->
+                    <div class="w-full">
+                        <label for="playerNameInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Nama Panggilan (Akun)</label>
+                        <div class="relative">
+                            <input type="text" id="playerNameInput" maxlength="16" placeholder="Masukkan namamu..." 
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 rounded-xl px-4 py-2.5 text-white font-semibold outline-none transition">
+                            <button id="randomNameBtn" title="Acak Nama" class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition">
+                                🎲
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Galeri Pemilihan Skin -->
+                <div class="bg-slate-800/60 border border-white/5 rounded-2xl p-5 flex flex-col h-full">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih Skin Ular</span>
+                        <span id="skinCountBadge" class="text-xs text-emerald-400 font-semibold">8 Skin</span>
+                    </div>
+
+                    <!-- Grid Tombol Skin -->
+                    <div id="skinGrid" class="grid grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                        <!-- Pilihan skin dirender melalui JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Mulai Bermain -->
+            <div class="mt-6">
+                <button id="playBtn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xl tracking-wide btn-glow cursor-pointer flex items-center justify-center gap-2">
+                    <span>MAIN SEKARANG</span>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GAME OVER (Muncul saat ular menabrak) -->
+    <div id="gameOverModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="w-full max-w-md bg-slate-900 border border-white/10 rounded-3xl p-6 sm:p-8 text-center shadow-2xl transform transition-all">
+            <div class="w-16 h-16 bg-rose-500/20 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                💥
+            </div>
+            <h2 class="text-3xl font-extrabold text-white mb-1">Permainan Berakhir!</h2>
+            <p id="deathReason" class="text-slate-400 text-sm mb-6">Kamu menabrak ular lain.</p>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-800/70 rounded-2xl p-4 mb-6 border border-white/5">
+                <div>
+                    <div class="text-xs text-slate-400 uppercase font-semibold">Panjang Akhir</div>
+                    <div id="finalScore" class="text-2xl font-bold text-emerald-400 mt-0.5">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400 uppercase font-semibold">Rekor Terbaik</div>
+                    <div id="finalBestScore" class="text-2xl font-bold text-amber-400 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="backToMenuBtn" class="flex-1 py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold transition cursor-pointer">
+                    Ganti Akun / Skin
+                </button>
+                <button id="restartBtn" class="flex-1 py-3.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold btn-glow transition cursor-pointer">
+                    Main Lagi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * KONFIGURASI SKIN & DATA AKUN
+         * ============================================================================
+         */
+        const SKINS = [
+            { id: 'neon_green', name: 'Neon Hijau', colors: ['#10b981', '#34d399', '#059669'], pattern: 'solid' },
+            { id: 'cyber_blue', name: 'Cyber Biru', colors: ['#3b82f6', '#38bdf8', '#1d4ed8'], pattern: 'stripe' },
+            { id: 'magma_fire', name: 'Naga Magma', colors: ['#ef4444', '#f97316', '#facc15'], pattern: 'gradient' },
+            { id: 'royal_purple', name: 'Ungu Mistis', colors: ['#8b5cf6', '#d946ef', '#6d28d9'], pattern: 'stripe' },
+            { id: 'bumblebee', name: 'Lebah Madu', colors: ['#facc15', '#1e293b'], pattern: 'stripe' },
+            { id: 'merah_putih', name: 'Garuda', colors: ['#ef4444', '#ffffff'], pattern: 'stripe' },
+            { id: 'rainbow', name: 'Pelangi Kosmik', colors: ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'], pattern: 'rainbow' },
+            { id: 'candy_pink', name: 'Permen Kapas', colors: ['#f472b6', '#67e8f9', '#f9a8d4'], pattern: 'stripe' }
+        ];
+
+        const RANDOM_NAMES = [
+            'UlarSakti', 'NagaNusantara', 'SiGesit', 'CobraKilat', 
+            'RajaArena', 'AnacondaPro', 'PemburuOrb', 'Lincah99', 'BelutListrik'
+        ];
+
+        // State Akun Pemain (disimpan di localStorage agar tetap tersimpan saat refresh)
+        let playerAccount = {
+            name: localStorage.getItem('slither_name') || 'Pemain_' + Math.floor(100 + Math.random() * 900),
+            skinId: localStorage.getItem('slither_skin') || SKINS[0].id,
+            bestScore: parseInt(localStorage.getItem('slither_best') || '10', 10)
+        };
+
+        /**
+         * ============================================================================
+         * INISIALISASI UI HALAMAN DEPAN & PREVIEW SKIN
+         * ============================================================================
+         */
+        const mainMenu = document.getElementById('mainMenu');
+        const gameHUD = document.getElementById('gameHUD');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const playerNameInput = document.getElementById('playerNameInput');
+        const skinGrid = document.getElementById('skinGrid');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const previewSkinName = document.getElementById('previewSkinName');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+
+        // Set nilai awal input akun
+        playerNameInput.value = playerAccount.name;
+        bestScoreDisplay.textContent = playerAccount.bestScore;
+
+        // Simpan perubahan nama secara otomatis
+        playerNameInput.addEventListener('input', (e) => {
+            playerAccount.name = e.target.value.trim() || 'Pemain';
+            localStorage.setItem('slither_name', playerAccount.name);
+        });
+
+        // Tombol nama acak
+        document.getElementById('randomNameBtn').addEventListener('click', () => {
+            const rand = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)] + Math.floor(10 + Math.random() * 89);
+            playerNameInput.value = rand;
+            playerAccount.name = rand;
+            localStorage.setItem('slither_name', rand);
+        });
+
+        // Render daftar pilihan skin di halaman depan
+        function renderSkinSelector() {
+            skinGrid.innerHTML = '';
+            SKINS.forEach(skin => {
+                const isSelected = skin.id === playerAccount.skinId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                    isSelected 
+                    ? 'bg-emerald-500/20 border-emerald-400 shadow-md' 
+                    : 'bg-slate-900/80 border-white/5 hover:border-white/20'
+                }`;
+
+                // Buat pratinjau bulatan warna skin
+                const colorDots = skin.colors.slice(0, 3).map(c => 
+                    `<span class="w-3.5 h-3.5 rounded-full inline-block -ml-1 first:ml-0 border border-black/40" style="background-color:${c}"></span>`
+                ).join('');
+
+                btn.innerHTML = `
+                    <div class="flex items-center pl-1 shrink-0">${colorDots}</div>
+                    <span class="text-xs font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-300'}">${skin.name}</span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    playerAccount.skinId = skin.id;
+                    localStorage.setItem('slither_skin', skin.id);
+                    renderSkinSelector();
+                });
+
+                skinGrid.appendChild(btn);
+            });
+
+            const activeSkin = SKINS.find(s => s.id === playerAccount.skinId) || SKINS[0];
+            previewSkinName.textContent = activeSkin.name;
+        }
+
+        // Animasi ular mini pada kotak preview di halaman depan
+        let previewTime = 0;
+        function animatePreview() {
+            if (!mainMenu.classList.contains('hidden')) {
+                const rect = previewCanvas.getBoundingClientRect();
+                if (previewCanvas.width !== rect.width || previewCanvas.height !== rect.height) {
+                    previewCanvas.width = rect.width;
+                    previewCanvas.height = rect.height;
+                }
+
+                previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                const activeSkin = SKINS.find(s => s.id === playerAccount.skinId) || SKINS[0];
+                const segments = 18;
+                const spacing = 9;
+                const startX = previewCanvas.width / 2 + 65;
+                const centerY = previewCanvas.height / 2;
+
+                // Gambar dari ekor ke kepala
+                for (let i = segments - 1; i >= 0; i--) {
+                    const x = startX - i * spacing;
+                    const y = centerY + Math.sin(previewTime * 4 - i * 0.45) * 14;
+                    const radius = i === 0 ? 13 : 11 * (1 - (i / segments) * 0.25);
+
+                    previewCtx.beginPath();
+                    previewCtx.arc(x, y, radius, 0, Math.PI * 2);
+                    previewCtx.fillStyle = getSegmentColor(activeSkin, i);
+                    previewCtx.fill();
+
+                    // Mata pada kepala ular
+                    if (i === 0) {
+                        drawEyes(previewCtx, x, y, 0, radius);
+                    }
+                }
+                previewTime += 0.03;
+            }
+            requestAnimationFrame(animatePreview);
+        }
+
+        // Helper mendapatkan warna segmen berdasarkan pola skin
+        function getSegmentColor(skin, index) {
+            if (skin.pattern === 'solid') {
+                return skin.colors[index % 2 === 0 ? 0 : 1];
+            } else if (skin.pattern === 'stripe' || skin.pattern === 'rainbow') {
+                return skin.colors[Math.floor(index / 2) % skin.colors.length];
+            } else {
+                return skin.colors[index % skin.colors.length];
+            }
+        }
+
+        // Helper menggambar mata ular yang mengikuti arah gerak
+        function drawEyes(ctx, x, y, angle, radius) {
+            const eyeOffsetAngle = 0.65;
+            const eyeDist = radius * 0.55;
+            const eyeRadius = radius * 0.32;
+
+            [-1, 1].forEach(side => {
+                const ex = x + Math.cos(angle + side * eyeOffsetAngle) * eyeDist;
+                const ey = y + Math.sin(angle + side * eyeOffsetAngle) * eyeDist;
+
+                // Putih mata
+                ctx.beginPath();
+                ctx.arc(ex, ey, eyeRadius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+
+                // Pupil mata
+                const px = ex + Math.cos(angle) * (eyeRadius * 0.35);
+                const py = ey + Math.sin(angle) * (eyeRadius * 0.35);
+                ctx.beginPath();
+                ctx.arc(px, py, eyeRadius * 0.55, 0, Math.PI * 2);
+                ctx.fillStyle = '#0f172a';
+                ctx.fill();
+            });
+        }
+
+        renderSkinSelector();
+        animatePreview();
+
+        /**
+         * ============================================================================
+         * MESIN GAME UTAMA (CANVAS, FISIKA ULAR, BOT AI, MAKANAN & TABRAKAN)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Konfigurasi Dunia Arena
+        const WORLD_RADIUS = 2400;
+        const INITIAL_FOOD_COUNT = 450;
+        const BOT_COUNT = 18;
+        const BOT_NAMES = [
+            'Bima', 'Srikandi', 'Gatotkaca', 'Arjuna', 'Kancil', 'Komodo',
+            'ViperX', 'Shadow', 'Titans', 'Nova', 'Blaze', 'Frost',
+            'Zephyr', 'Orion', 'Draco', 'Hydra', 'Medusa', 'Kobra'
+        ];
+
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'GAMEOVER'
+        let snakes = [];
+        let foods = [];
+        let playerSnake = null;
+        let camera = { x: 0, y: 0, zoom: 1 };
+        let pointer = { x: 0, y: 0, active: false };
+        let isBoosting = false;
+        let lastTime = 0;
+
+        // Sesuaikan ukuran canvas dengan layar
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Kelas Makanan (Orb Bercahaya)
+        class Food {
+            constructor(x, y, value = 1, color = null) {
+                if (x !== undefined && y !== undefined) {
+                    this.x = x;
+                    this.y = y;
+                } else {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = Math.sqrt(Math.random()) * (WORLD_RADIUS - 60);
+                    this.x = Math.cos(angle) * dist;
+                    this.y = Math.sin(angle) * dist;
+                }
+                this.value = value;
+                this.radius = value > 1 ? Math.min(11, 5 + value * 1.5) : 4 + Math.random() * 2.5;
+                const palette = ['#34d399', '#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#fb923c'];
+                this.color = color || palette[Math.floor(Math.random() * palette.length)];
+                this.pulseOffset = Math.random() * Math.PI * 2;
+            }
+        }
+
+        // Kelas Ular (Berlaku untuk Pemain maupun Bot AI)
+        class Snake {
+            constructor(name, skin, x, y, isPlayer = false) {
+                this.name = name;
+                this.skin = skin;
+                this.isPlayer = isPlayer;
+                this.x = x;
+                this.y = y;
+                this.angle = Math.random() * Math.PI * 2;
+                this.targetAngle = this.angle;
+                this.baseSpeed = 195;
+                this.boostSpeed = 350;
+                this.turnSpeed = 4.2;
+                this.score = 10; // Panjang awal
+                this.segments = [];
+                this.segmentSpacing = 7.5;
+                this.isBoosting = false;
+                this.boostTimer = 0;
+                this.dead = false;
+
+                // AI properties untuk bot
+                this.aiChangeTimer = 0;
+
+                // Inisialisasi segmen tubuh berantai
+                const initialSegments = this.getTargetSegmentCount();
+                for (let i = 0; i < initialSegments; i++) {
+                    this.segments.push({
+                        x: this.x - Math.cos(this.angle) * i * this.segmentSpacing,
+                        y: this.y - Math.sin(this.angle) * i * this.segmentSpacing
+                    });
+                }
+            }
+
+            getRadius() {
+                // Ular membesar seiring bertambahnya skor
+                return Math.min(26, 11 + Math.sqrt(this.score) * 0.45);
+            }
+
+            getTargetSegmentCount() {
+                return Math.floor(12 + this.score * 0.85);
+            }
+
+            update(dt) {
+                if (this.dead) return;
+
+                // Logika Kontrol (Pemain vs Bot AI)
+                if (this.isPlayer) {
+                    if (pointer.active) {
+                        const dx = pointer.x - canvas.width / 2;
+                        const dy = pointer.y - canvas.height / 2;
+                        if (Math.hypot(dx, dy) > 10) {
+                            this.targetAngle = Math.atan2(dy, dx);
+                        }
+                    }
+                    this.isBoosting = isBoosting && this.score > 12;
+                } else {
+                    this.updateAI(dt);
+                }
+
+                // Putar kepala secara mulus menuju targetAngle
+                let diff = this.targetAngle - this.angle;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                const maxTurn = this.turnSpeed * dt;
+                if (Math.abs(diff) < maxTurn) {
+                    this.angle = this.targetAngle;
+                } else {
+                    this.angle += Math.sign(diff) * maxTurn;
+                }
+
+                // Kecepatan gerak & konsumsi skor saat Boost
+                let currentSpeed = this.baseSpeed;
+                if (this.isBoosting && this.score > 12) {
+                    currentSpeed = this.boostSpeed;
+                    this.boostTimer += dt;
+                    if (this.boostTimer >= 0.18) {
+                        this.boostTimer = 0;
+                        this.score = Math.max(10, this.score - 1);
+                        // Jatuhkan orb kecil di belakang ekor saat ngebut
+                        const tail = this.segments[this.segments.length - 1];
+                        if (tail) {
+                            foods.push(new Food(tail.x, tail.y, 1, this.skin.colors[0]));
+                        }
+                    }
+                } else {
+                    this.isBoosting = false;
+                }
+
+                // Gerakkan kepala
+                this.x += Math.cos(this.angle) * currentSpeed * dt;
+                this.y += Math.sin(this.angle) * currentSpeed * dt;
+
+                // Perbarui rantai segmen tubuh agar mengikuti titik sebelumnya dengan jarak tetap
+                this.segments[0] = { x: this.x, y: this.y };
+                const dynamicSpacing = Math.max(6, this.getRadius() * 0.58);
+
+                for (let i = 1; i < this.segments.length; i++) {
+                    const prev = this.segments[i - 1];
+                    const curr = this.segments[i];
+                    const dx = prev.x - curr.x;
+                    const dy = prev.y - curr.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist > dynamicSpacing) {
+                        const segAngle = Math.atan2(dy, dx);
+                        curr.x = prev.x - Math.cos(segAngle) * dynamicSpacing;
+                        curr.y = prev.y - Math.sin(segAngle) * dynamicSpacing;
+                    }
+                }
+
+                // Tambah atau kurangi jumlah segmen sesuai skor terkini
+                const targetCount = this.getTargetSegmentCount();
+                while (this.segments.length < targetCount) {
+                    const last = this.segments[this.segments.length - 1];
+                    this.segments.push({ x: last.x, y: last.y });
+                }
+                while (this.segments.length > targetCount && this.segments.length > 8) {
+                    this.segments.pop();
+                }
+
+                // Cek Batas Dinding Arena
+                const distFromCenter = Math.hypot(this.x, this.y);
+                if (distFromCenter + this.getRadius() >= WORLD_RADIUS) {
+                    this.die('Kamu menabrak batas dinding arena!');
+                }
+            }
+
+            updateAI(dt) {
+                this.aiChangeTimer -= dt;
+                const distFromCenter = Math.hypot(this.x, this.y);
+
+                // Hindari dinding arena jika terlalu dekat
+                if (distFromCenter > WORLD_RADIUS - 280) {
+                    this.targetAngle = Math.atan2(-this.y, -this.x);
+                    this.isBoosting = false;
+                    return;
+                }
+
+                // Hindari ular lain di depan
+                let danger = false;
+                const lookAheadX = this.x + Math.cos(this.angle) * 110;
+                const lookAheadY = this.y + Math.sin(this.angle) * 110;
+
+                for (const other of snakes) {
+                    if (other === this || other.dead) continue;
+                    for (let i = 0; i < other.segments.length; i += 2) {
+                        const seg = other.segments[i];
+                        if (Math.hypot(lookAheadX - seg.x, lookAheadY - seg.y) < other.getRadius() + 45) {
+                            this.targetAngle = Math.atan2(this.y - seg.y, this.x - seg.x);
+                            danger = true;
+                            break;
+                        }
+                    }
+                    if (danger) break;
+                }
+
+                // Cari makanan terdekat jika aman
+                if (!danger && this.aiChangeTimer <= 0) {
+                    this.aiChangeTimer = 0.25 + Math.random() * 0.4;
+                    let nearestFood = null;
+                    let minDist = 320;
+
+                    for (let i = 0; i < foods.length; i += 3) {
+                        const f = foods[i];
+                        const d = Math.hypot(f.x - this.x, f.y - this.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            nearestFood = f;
+                        }
+                    }
+
+                    if (nearestFood) {
+                        this.targetAngle = Math.atan2(nearestFood.y - this.y, nearestFood.x - this.x);
+                    } else if (Math.random() < 0.3) {
+                        this.targetAngle += (Math.random() - 0.5) * 1.5;
+                    }
+                    this.isBoosting = (this.score > 40 && Math.random() < 0.08);
+                }
+            }
+
+            die(reason = 'Kamu menabrak ular lain!') {
+                if (this.dead) return;
+                this.dead = true;
+
+                // Ubah segmen tubuh ular yang mati menjadi orb makanan bergizi tinggi
+                for (let i = 0; i < this.segments.length; i += 2) {
+                    const seg = this.segments[i];
+                    const jitterX = (Math.random() - 0.5) * 16;
+                    const jitterY = (Math.random() - 0.5) * 16;
+                    const orbColor = getSegmentColor(this.skin, i);
+                    foods.push(new Food(seg.x + jitterX, seg.y + jitterY, 3, orbColor));
+                }
+
+                if (this.isPlayer) {
+                    triggerGameOver(reason, Math.floor(this.score));
+                }
+            }
+
+            draw(ctx) {
+                if (this.dead) return;
+                const radius = this.getRadius();
+
+                // Efek cahaya saat sedang boost
+                if (this.isBoosting) {
+                    ctx.save();
+                    ctx.shadowColor = this.skin.colors[0];
+                    ctx.shadowBlur = 18;
+                }
+
+                // Gambar dari segmen ekor ke kepala agar kepala selalu di lapisan paling atas
+                for (let i = this.segments.length - 1; i >= 0; i--) {
+                    const seg = this.segments[i];
+                    // Culling: hanya gambar segmen yang berada dalam jangkauan layar
+                    if (Math.abs(seg.x - camera.x) > canvas.width / camera.zoom + 60 ||
+                        Math.abs(seg.y - camera.y) > canvas.height / camera.zoom + 60) {
+                        continue;
+                    }
+
+                    const segRadius = i === 0 ? radius : radius * (1 - (i / this.segments.length) * 0.28);
+                    ctx.beginPath();
+                    ctx.arc(seg.x, seg.y, segRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = getSegmentColor(this.skin, i);
+                    ctx.fill();
+
+                    // Garis tepi tipis untuk kedalaman visual
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+                    ctx.stroke();
+
+                    // Mata pada kepala
+                    if (i === 0) {
+                        drawEyes(ctx, seg.x, seg.y, this.angle, segRadius);
+                    }
+                }
+
+                if (this.isBoosting) {
+                    ctx.restore();
+                }
+
+                // Nama pemain di atas kepala ular
+                ctx.font = '600 13px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = this.isPlayer ? '#34d399' : 'rgba(255,255,255,0.85)';
+                ctx.fillText(this.name, this.x, this.y - radius - 10);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * KONTROL INPUT (MOUSE, KEYBOARD & LAYAR SENTUH)
+         * ============================================================================
+         */
+        window.addEventListener('mousemove', (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+            pointer.active = true;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && gameState === 'PLAYING') {
+                isBoosting = true;
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isBoosting = false;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && gameState === 'PLAYING') {
+                isBoosting = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                isBoosting = false;
+            }
+        });
+
+        // Kontrol Sentuh Mobile (Canvas untuk arah, Tombol khusus untuk boost)
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+                pointer.active = true;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+                pointer.active = true;
+            }
+        }, { passive: true });
+
+        const mobileBoostBtn = document.getElementById('mobileBoostBtn');
+        mobileBoostBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isBoosting = true;
+        });
+        mobileBoostBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isBoosting = false;
+        });
+
+        /**
+         * ============================================================================
+         * ALUR PERMAINAN (MULAI, UPDATE, TABRAKAN, RENDER & GAME OVER)
+         * ============================================================================
+         */
+        function spawnBot() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * (WORLD_RADIUS - 400);
+            const x = Math.cos(angle) * dist;
+            const y = Math.sin(angle) * dist;
+            const randomSkin = SKINS[Math.floor(Math.random() * SKINS.length)];
+            const randomName = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+            const bot = new Snake(randomName, randomSkin, x, y, false);
+            bot.score = 10 + Math.floor(Math.random() * 65);
+            return bot;
+        }
+
+        function startGame() {
+            // Pastikan nama tersimpan
+            playerAccount.name = playerNameInput.value.trim() || 'Pemain';
+            localStorage.setItem('slither_name', playerAccount.name);
+
+            snakes = [];
+            foods = [];
+            isBoosting = false;
+
+            // Buat ular pemain di dekat pusat arena
+            const selectedSkin = SKINS.find(s => s.id === playerAccount.skinId) || SKINS[0];
+            playerSnake = new Snake(playerAccount.name, selectedSkin, 0, 0, true);
+            snakes.push(playerSnake);
+
+            // Buat bot AI
+            for (let i = 0; i < BOT_COUNT; i++) {
+                snakes.push(spawnBot());
+            }
+
+            // Sebar makanan awal
+            for (let i = 0; i < INITIAL_FOOD_COUNT; i++) {
+                foods.push(new Food());
+            }
+
+            camera.x = playerSnake.x;
+            camera.y = playerSnake.y;
+            camera.zoom = 1;
+
+            mainMenu.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+            gameHUD.classList.remove('hidden');
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+        }
+
+        function triggerGameOver(reason, score) {
+            gameState = 'GAMEOVER';
+            gameHUD.classList.add('hidden');
+            gameOverModal.classList.remove('hidden');
+
+            if (score > playerAccount.bestScore) {
+                playerAccount.bestScore = score;
+                localStorage.setItem('slither_best', score.toString());
+                bestScoreDisplay.textContent = score;
+            }
+
+            document.getElementById('deathReason').textContent = reason;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalBestScore').textContent = playerAccount.bestScore;
+        }
+
+        // Event Listeners Tombol Navigasi
+        document.getElementById('playBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+        document.getElementById('backToMenuBtn').addEventListener('click', () => {
+            gameOverModal.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+            gameState = 'MENU';
+            renderSkinSelector();
+        });
+
+        function checkCollisions() {
+            // 1. Ular makan orb makanan
+            for (const snake of snakes) {
+                if (snake.dead) continue;
+                const headRadius = snake.getRadius();
+                const magnetRadius = headRadius + 14;
+
+                for (let i = foods.length - 1; i >= 0; i--) {
+                    const f = foods[i];
+                    const dx = snake.x - f.x;
+                    const dy = snake.y - f.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    // Efek magnet ringan saat makanan dekat dengan mulut ular
+                    if (dist < magnetRadius + 18) {
+                        f.x += (dx / dist) * 6;
+                        f.y += (dy / dist) * 6;
+                    }
+
+                    if (dist < headRadius + f.radius) {
+                        snake.score += f.value;
+                        foods.splice(i, 1);
+                    }
+                }
+            }
+
+            // Jaga populasi makanan tetap melimpah
+            while (foods.length < INITIAL_FOOD_COUNT) {
+                foods.push(new Food());
+            }
+
+            // 2. Kepala ular menabrak tubuh ular lain
+            for (const attacker of snakes) {
+                if (attacker.dead) continue;
+                const attackerRadius = attacker.getRadius();
+
+                for (const target of snakes) {
+                    if (attacker === target || target.dead) continue;
+                    const targetRadius = target.getRadius();
+
+                    // Cek tabrakan dengan setiap segmen tubuh target
+                    for (let i = 0; i < target.segments.length; i++) {
+                        const seg = target.segments[i];
+                        const dist = Math.hypot(attacker.x - seg.x, attacker.y - seg.y);
+                        if (dist < attackerRadius + targetRadius - 4) {
+                            attacker.die(`Kamu menabrak tubuh ${target.name}!`);
+                            break;
+                        }
+                    }
+                    if (attacker.dead) break;
+                }
+            }
+
+            // Hapus bot yang mati dan spawn bot baru agar arena selalu ramai
+            for (let i = snakes.length - 1; i >= 0; i--) {
+                if (snakes[i].dead && !snakes[i].isPlayer) {
+                    snakes.splice(i, 1);
+                    snakes.push(spawnBot());
+                }
+            }
+        }
+
+        function updateHUD() {
+            if (!playerSnake) return;
+            document.getElementById('hudScore').textContent = Math.floor(playerSnake.score);
+
+            // Urutkan semua ular berdasarkan skor untuk Leaderboard
+            const sorted = [...snakes].sort((a, b) => b.score - a.score);
+            const playerRank = sorted.findIndex(s => s.isPlayer) + 1;
+            document.getElementById('hudRank').textContent = `#${playerRank} / ${sorted.length}`;
+
+            const leaderboardList = document.getElementById('leaderboardList');
+            leaderboardList.innerHTML = sorted.slice(0, 5).map((s, idx) => `
+                <li class="flex justify-between items-center ${s.isPlayer ? 'text-emerald-400 font-bold' : 'text-slate-300'}">
+                    <span class="truncate pr-2">${idx + 1}. ${s.name}</span>
+                    <span class="font-mono text-xs">${Math.floor(s.score)}</span>
+                </li>
+            `).join('');
+        }
+
+        function drawWorld(now) {
+            ctx.fillStyle = '#0b0e14';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Kamera mengikuti ular pemain (atau berputar perlahan saat di menu)
+            if (gameState === 'PLAYING' && playerSnake && !playerSnake.dead) {
+                camera.x += (playerSnake.x - camera.x) * 0.12;
+                camera.y += (playerSnake.y - camera.y) * 0.12;
+                const targetZoom = Math.max(0.65, 1 - (playerSnake.getRadius() - 11) * 0.015);
+                camera.zoom += (targetZoom - camera.zoom) * 0.05;
+            } else if (gameState === 'MENU') {
+                camera.x = Math.cos(now * 0.0002) * 300;
+                camera.y = Math.sin(now * 0.0002) * 300;
+            }
+
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(camera.zoom, camera.zoom);
+            ctx.translate(-camera.x, -camera.y);
+
+            // Gambar Pola Grid Heksagonal / Kotak di Lantai Arena
+            const gridSize = 60;
+            const viewW = (canvas.width / camera.zoom) / 2 + gridSize;
+            const viewH = (canvas.height / camera.zoom) / 2 + gridSize;
+            const startX = Math.floor((camera.x - viewW) / gridSize) * gridSize;
+            const endX = Math.ceil((camera.x + viewW) / gridSize) * gridSize;
+            const startY = Math.floor((camera.y - viewH) / gridSize) * gridSize;
+            const endY = Math.ceil((camera.y + viewH) / gridSize) * gridSize;
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = startX; x <= endX; x += gridSize) {
+                ctx.moveTo(x, startY);
+                ctx.lineTo(x, endY);
+            }
+            for (let y = startY; y <= endY; y += gridSize) {
+                ctx.moveTo(startX, y);
+                ctx.lineTo(endX, y);
+            }
+            ctx.stroke();
+
+            // Gambar Batas Dinding Lingkaran Arena
+            ctx.beginPath();
+            ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+            ctx.stroke();
+
+            // Gambar Makanan (Orb)
+            for (const f of foods) {
+                if (Math.abs(f.x - camera.x) > viewW || Math.abs(f.y - camera.y) > viewH) continue;
+                const pulse = Math.sin(now * 0.006 + f.pulseOffset) * 1.2;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, Math.max(2, f.radius + pulse), 0, Math.PI * 2);
+                ctx.fillStyle = f.color;
+                ctx.fill();
+            }
+
+            // Gambar Semua Ular
+            for (const snake of snakes) {
+                snake.draw(ctx);
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (gameState === 'PLAYING') {
+                for (const snake of snakes) {
+                    snake.update(dt);
+                }
+                checkCollisions();
+                updateHUD();
+            }
+
+            drawWorld(now);
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Jalankan loop utama saat halaman dimuat
+        window.onload = () => {
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
